@@ -5,11 +5,14 @@ A unified web application that combines Sports Gear CMS and Library CMS function
 ## 🚀 Features
 
 ### Core Functionality
-- **Sports Gear Management**: Add, view, edit, and delete sports equipment
-- **Library Management**: Manage books, manuals, and instructional materials
-- **Cross-Entity Relationships**: Link books/manuals to specific gear items or sports categories
+- **Sports Gear Management**: Add, view, edit, and delete sports equipment with detailed specifications
+- **Library Management**: Manage books, manuals, and instructional materials with chapters
+- **Sports Management**: Organize sports by categories with difficulty levels and requirements
+- **Chapter Management**: Detailed chapter organization within books
+- **Cross-Entity Relationships**: Link books/manuals to specific gear items with relevance scoring
 - **User Authentication**: Secure login/registration system with role-based access
 - **Modern UI**: Responsive, user-friendly interface with real-time updates
+- **Service Layer Architecture**: Clean separation of business logic and data access
 
 ### Security & Access Control
 - **Anonymous Users**: Can view all sports gear and books
@@ -21,6 +24,7 @@ A unified web application that combines Sports Gear CMS and Library CMS function
 - **Backend**: ASP.NET Core 9.0 with Entity Framework Core
 - **Database**: SQLite for easy deployment and development
 - **Authentication**: ASP.NET Core Identity
+- **Architecture**: Service Layer Pattern with Dependency Injection
 - **Frontend**: Modern HTML5, CSS3, and JavaScript (Vanilla)
 - **UI Framework**: Custom responsive design with Font Awesome icons
 
@@ -82,6 +86,17 @@ After running the seed initialization:
 ### Database Seeding
 - `POST /api/seed/initialize` - Initialize database with roles and admin user
 
+### Sports
+- `GET /api/sports` - List all sports (public)
+- `GET /api/sports/{id}` - Get specific sport (public)
+- `POST /api/sports` - Create sport (authenticated)
+- `PUT /api/sports/{id}` - Update sport (authenticated)
+- `DELETE /api/sports/{id}` - Delete sport (admin only)
+- `GET /api/sports/{id}/gear` - Get gear for sport (public)
+- `GET /api/sports/{id}/books` - Get books for sport (public)
+- `POST /api/sports/{sportId}/gear/{gearId}` - Link gear to sport (authenticated)
+- `DELETE /api/sports/{sportId}/gear/{gearId}` - Unlink gear from sport (authenticated)
+
 ### Sports Gear
 - `GET /api/sportsgear` - List all gear (public)
 - `GET /api/sportsgear/{id}` - Get specific gear (public)
@@ -97,8 +112,19 @@ After running the seed initialization:
 - `POST /api/books` - Create book (authenticated)
 - `PUT /api/books/{id}` - Update book (authenticated)
 - `DELETE /api/books/{id}` - Delete book (admin only)
-- `POST /api/books/{id}/gear/{gearId}` - Link gear to book (authenticated)
-- `DELETE /api/books/{id}/gear/{gearId}` - Unlink gear from book (authenticated)
+- `GET /api/books/{id}/gear` - Get gear for book (public)
+- `GET /api/books/sport/{sportId}` - Get books by sport (public)
+- `POST /api/books/{bookId}/gear/{gearId}` - Link gear to book with metadata (authenticated)
+- `DELETE /api/books/{bookId}/gear/{gearId}` - Unlink gear from book (authenticated)
+
+### Chapters
+- `GET /api/chapters` - List all chapters (public)
+- `GET /api/chapters/{id}` - Get specific chapter (public)
+- `GET /api/chapters/book/{bookId}` - Get chapters for book (public)
+- `POST /api/chapters` - Create chapter (authenticated)
+- `PUT /api/chapters/{id}` - Update chapter (authenticated)
+- `DELETE /api/chapters/{id}` - Delete chapter (admin only)
+- `GET /api/chapters/{id}/gear` - Get gear for chapter (public)
 
 ## 🎯 Usage Examples
 
@@ -125,19 +151,28 @@ After running the seed initialization:
 CombinedCMS/
 ├── Controllers/
 │   ├── AuthController.cs          # Authentication endpoints
-│   ├── BooksController.cs         # Book CRUD operations
+│   ├── BooksController.cs         # Book CRUD operations with service layer
 │   ├── SportsGearController.cs    # Sports gear CRUD operations
+│   ├── SportsController.cs        # Sports management
+│   ├── ChaptersController.cs      # Chapter management
 │   └── SeedController.cs          # Database seeding
+├── Services/
+│   ├── IBookService.cs            # Book service interface
+│   └── BookService.cs             # Book service implementation
+├── Data/
+│   └── DbInitializer.cs           # Database seeding and initialization
 ├── Models/
-│   ├── Book.cs                    # Book entity
-│   ├── SportsGear.cs              # Sports gear entity
-│   └── BookGearLink.cs            # Many-to-many relationship
+│   ├── Book.cs                    # Enhanced book entity
+│   ├── SportsGear.cs              # Enhanced sports gear entity
+│   ├── Sport.cs                   # Sport entity
+│   ├── Chapter.cs                 # Chapter entity
+│   └── BookGearLink.cs            # Enhanced many-to-many relationship
 ├── wwwroot/
 │   ├── index.html                 # Main application page
 │   ├── styles.css                 # Modern responsive styles
 │   └── script.js                  # Frontend functionality
-├── Program.cs                     # Application configuration
-└── AppDbContext.cs                # Database context
+├── Program.cs                     # Application configuration with DI
+└── AppDbContext.cs                # Enhanced database context
 ```
 
 ## 🔐 Security Features

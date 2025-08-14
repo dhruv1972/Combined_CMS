@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using CombinedCMS.Models;
 using Microsoft.AspNetCore.Authorization;
+using CombinedCMS.Services;
 
 namespace CombinedCMS.Controllers
 {
@@ -9,28 +10,35 @@ namespace CombinedCMS.Controllers
     [Route("api/[controller]")]
     public class BooksController : ControllerBase
     {
-        private readonly AppDbContext _context;
-        public BooksController(AppDbContext context) => _context = context;
+        private readonly IBookService _bookService;
+
+        public BooksController(IBookService bookService)
+        {
+            _bookService = bookService;
+        }
 
         [HttpGet]
         [AllowAnonymous]
-        public async Task<ActionResult<IEnumerable<Book>>> GetAll() => await _context.Books.Include(b => b.GearLinks).ThenInclude(l => l.SportsGear).ToListAsync();
+        public async Task<ActionResult<IEnumerable<Book>>> GetAll()
+        {
+            var books = await _bookService.GetAllBooksAsync();
+            return Ok(books);
+        }
 
         [HttpGet("{id}")]
         [AllowAnonymous]
         public async Task<ActionResult<Book>> Get(int id)
         {
-            var book = await _context.Books.Include(b => b.GearLinks).ThenInclude(l => l.SportsGear).FirstOrDefaultAsync(b => b.Id == id);
-            return book == null ? NotFound() : book;
+            var book = await _bookService.GetBookByIdAsync(id);
+            return book == null ? NotFound() : Ok(book);
         }
 
         [HttpPost]
         [Authorize]
         public async Task<ActionResult<Book>> Create(Book book)
         {
-            _context.Books.Add(book);
-            await _context.SaveChangesAsync();
-            return CreatedAtAction(nameof(Get), new { id = book.Id }, book);
+            var createdBook = await _bookService.CreateBookAsync(book);
+            return CreatedAtAction(nameof(Get), new { id = createdBook.Id }, createdBook);
         }
 
         [HttpPut("{id}")]
@@ -38,46 +46,98 @@ namespace CombinedCMS.Controllers
         public async Task<IActionResult> Update(int id, Book book)
         {
             if (id != book.Id) return BadRequest();
-            _context.Entry(book).State = EntityState.Modified;
-            await _context.SaveChangesAsync();
-            return NoContent();
+            
+            var success = await _bookService.UpdateBookAsync(book);
+            return success ? NoContent() : NotFound();
         }
 
         [HttpDelete("{id}")]
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Delete(int id)
         {
-            var book = await _context.Books.FindAsync(id);
-            if (book == null) return NotFound();
-            _context.Books.Remove(book);
-            await _context.SaveChangesAsync();
-            return NoContent();
+            var success = await _bookService.DeleteBookAsync(id);
+            return success ? NoContent() : NotFound();
         }
 
-        // Link gear to book
+        // Enhanced gear linking with additional metadata
         [HttpPost("{bookId}/gear/{gearId}")]
         [Authorize]
-        public async Task<IActionResult> LinkGear(int bookId, int gearId)
+        public async Task<IActionResult> LinkGear(int bookId, int gearId, [FromBody] LinkGearRequest request)
         {
-            if (!await _context.Books.AnyAsync(b => b.Id == bookId) || !await _context.SportsGears.AnyAsync(g => g.Id == gearId))
-                return NotFound();
-            if (await _context.BookGearLinks.AnyAsync(l => l.BookId == bookId && l.SportsGearId == gearId))
-                return Conflict();
-            _context.BookGearLinks.Add(new BookGearLink { BookId = bookId, SportsGearId = gearId });
-            await _context.SaveChangesAsync();
-            return NoContent();
+            var success = await _bookService.LinkGearToBookAsync(
+                bookId, 
+                gearId, 
+                request.ChapterReference, 
+                request.Notes, 
+                request.RelevanceScore);
+            
+            return success ? NoContent() : BadRequest();
         }
 
-        // Unlink gear from book
         [HttpDelete("{bookId}/gear/{gearId}")]
         [Authorize]
         public async Task<IActionResult> UnlinkGear(int bookId, int gearId)
         {
-            var link = await _context.BookGearLinks.FirstOrDefaultAsync(l => l.BookId == bookId && l.SportsGearId == gearId);
-            if (link == null) return NotFound();
-            _context.BookGearLinks.Remove(link);
-            await _context.SaveChangesAsync();
-            return NoContent();
+            var success = await _bookService.UnlinkGearFromBookAsync(bookId, gearId);
+            return success ? NoContent() : NotFound();
         }
+
+        [HttpGet("{id}/gear")]
+        [AllowAnonymous]
+        public async Task<ActionResult<IEnumerable<SportsGear>>> GetGearForBook(int id)
+        {
+            var gear = await _bookService.GetGearForBookAsync(id);
+            return Ok(gear);
+        }
+
+        [HttpGet("sport/{sportId}")]
+        [AllowAnonymous]
+        public async Task<ActionResult<IEnumerable<Book>>> GetBooksBySport(int sportId)
+        {
+            var books = await _bookService.GetBooksBySportAsync(sportId);
+            return Ok(books);
+        }
+
+        [HttpGet("{id}/chapters")]
+        [AllowAnonymous]
+        public async Task<ActionResult<IEnumerable<Chapter>>> GetChaptersForBook(int id)
+        {
+            var chapters = await _bookService.GetChaptersForBookAsync(id);
+            return Ok(chapters);
+        }
+
+        [HttpPost("{bookId}/chapters")]
+        [Authorize]
+        public async Task<ActionResult<Chapter>> CreateChapter(int bookId, Chapter chapter)
+        {
+            chapter.BookId = bookId;
+            var createdChapter = await _bookService.CreateChapterAsync(chapter);
+            return CreatedAtAction(nameof(GetChaptersForBook), new { id = bookId }, createdChapter);
+        }
+
+        [HttpPut("chapters/{chapterId}")]
+        [Authorize]
+        public async Task<IActionResult> UpdateChapter(int chapterId, Chapter chapter)
+        {
+            if (chapterId != chapter.Id) return BadRequest();
+            
+            var success = await _bookService.UpdateChapterAsync(chapter);
+            return success ? NoContent() : NotFound();
+        }
+
+        [HttpDelete("chapters/{chapterId}")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> DeleteChapter(int chapterId)
+        {
+            var success = await _bookService.DeleteChapterAsync(chapterId);
+            return success ? NoContent() : NotFound();
+        }
+    }
+
+    public class LinkGearRequest
+    {
+        public string? ChapterReference { get; set; }
+        public string? Notes { get; set; }
+        public int RelevanceScore { get; set; } = 1;
     }
 } 
